@@ -5,6 +5,7 @@ export function sequence(
   cat: CanvasImageSource,
   together: boolean,
   reduced: boolean,
+  secret = false,
 ) {
   const c = canvas.getContext('2d')!
   c.imageSmoothingEnabled = false
@@ -20,13 +21,15 @@ export function sequence(
     c.fillStyle = '#f497fa'
     c.fillRect(0, 114, 320, 2)
     const progress = ease(t * 1.5)
-    for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < (secret ? 3 : 2); j++) {
       const x = Math.round(
-        j
-          ? together
-            ? 33 + 156 * ease(t * 1.5 - 0.18)
-            : 36
-          : 75 + 148 * progress,
+        j === 2
+          ? 6 + 147 * ease(t * 1.5 - 0.35)
+          : j
+            ? together
+              ? 33 + 156 * ease(t * 1.5 - 0.18)
+              : 36
+            : 75 + 148 * progress,
       )
       const y =
         90 -
@@ -40,7 +43,7 @@ export function sequence(
             ))
       c.globalAlpha = j ? 0.7 : 1
       c.drawImage(cat, x, y)
-      c.fillStyle = j ? '#ff87da' : '#ff4679'
+      c.fillStyle = j === 2 ? '#82ffe3' : j ? '#ff87da' : '#ff4679'
       c.fillRect(x - 7, y + 16, 23, 3)
       c.globalAlpha = 1
     }

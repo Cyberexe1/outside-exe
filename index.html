@@ -41,11 +41,26 @@
       </header>
       <section id="frame">
         <div id="game"></div>
+        <div id="battle" hidden>
+          <canvas
+            id="arena"
+            width="640"
+            height="320"
+            aria-label="Warden arena"
+          ></canvas>
+          <div id="fault">
+            <small>OUTSIDE.EXE / IN-GAME ERROR 07</small>
+            <div class="faultTitle">Signal intercepted</div>
+            <p>“I sealed the window. Your echo belongs to me.”</p>
+            <button id="restore">Repair link →</button>
+          </div>
+        </div>
         <div id="cover">
           <small>◆ &nbsp; A SIGNAL FROM INSIDE</small>
           <div id="title">OUTSIDE<span>.exe</span></div>
           <p id="line">I can see your cursor. Can you see me?</p>
           <button id="start">Start game →</button>
+          <button id="rematch" hidden>Boss rematch</button>
           <button id="fresh" hidden>New game</button>
         </div>
         <div id="info">
@@ -56,6 +71,15 @@
         <button id="grip" aria-label="Drag left to shrink the gap">‹ Ⅱ</button>
         <button id="beacon" hidden>◆ Beacon · F</button>
         <div id="msg" role="status"></div>
+      </section>
+      <section id="console">
+        <div id="controls">
+          <strong id="order"></strong>
+          <div id="pads" class="pads"></div>
+          <button id="detach">↗ Split echo</button>
+        </div>
+        <p id="tip" aria-live="polite"></p>
+        <button id="exitBoss" hidden>Continue to portal →</button>
       </section>
       <div id="status">
         <div id="steps"></div>

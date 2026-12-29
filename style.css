@@ -320,10 +320,10 @@ dialog button {
 #frame[data-room='3'] canvas {
   filter: contrast(1.16);
 }
-#frame[data-room='5'] canvas {
+#frame[data-room='6'] canvas {
   filter: hue-rotate(80deg);
 }
-#frame[data-room='5'] #info {
+#frame[data-room='6'] #info {
   background: #10092878;
   padding: 0.6cqw 1cqw;
   border-radius: 7px;
@@ -437,5 +437,100 @@ dialog button {
   #beacon {
     top: 30%;
     padding: 6px;
+  }
+}
+#console,
+.boss :is(#info, #msg, #touch, #status) {
+  display: none;
+}
+.boss #console {
+  display: block;
+  text-align: center;
+  padding-top: 16px;
+}
+#battle,
+#fault {
+  position: absolute;
+  inset: 0;
+}
+#battle {
+  z-index: 4;
+}
+#arena {
+  touch-action: none;
+  cursor: grab;
+}
+#fault {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: #0f091bcc;
+  backdrop-filter: blur(5px);
+  text-align: center;
+}
+#fault small {
+  color: #ff9aa9;
+}
+.faultTitle {
+  font-size: 5cqw;
+  font-weight: bold;
+  letter-spacing: -0.2cqw;
+  margin: 0.8cqw;
+}
+#restore,
+#exitBoss {
+  background: #97ffe1;
+  color: #081527;
+  margin-top: 1.5cqw;
+}
+#controls,
+.pads {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.pads button {
+  font-size: 18px;
+  color: #ffdb98;
+  min-width: 72px;
+}
+#order {
+  font-size: 16px;
+  color: #ffddac;
+}
+#tip,
+.receiver p {
+  font-size: 15px;
+  margin-top: 10px;
+}
+.receiver {
+  text-align: center;
+}
+.receiver main {
+  min-width: 0;
+  width: 94vw;
+}
+.receiver h2 {
+  font-size: 22px;
+}
+@media (max-width: 650px) {
+  #order {
+    width: 100%;
+  }
+  .pads button {
+    min-width: 50px;
+    padding: 7px;
+  }
+  #controls {
+    gap: 5px;
+  }
+  #tip {
+    font-size: 13px;
+  }
+  #fault p {
+    font-size: 13px;
   }
 }

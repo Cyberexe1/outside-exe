@@ -1,3 +1,4 @@
+import { Warden, consoleWindow } from './warden'
 import { sequence } from './sequence'
 import Phaser from 'phaser'
 import { gsap } from 'gsap'
@@ -15,6 +16,7 @@ const levels = [
   ['Afterimage', 'Record yourself standing on the pink switch.'],
   ['Double Bind', 'Shrink the gap. Record an echo on the middle switch.'],
   ['Fault Line', 'Land on the island, then tap the beacon or press F.'],
+  ['The Warden', 'Repair your link.'],
   [
     'The Other Side',
     'Take the crystal. Return left for your echo or escape right.',
@@ -29,9 +31,10 @@ try {
   level = Math.max(
     0,
     Math.min(
-      5,
-      localStorage.outsideLevel === '4' && !localStorage.outsideV3
-        ? 5
+      6,
+      (localStorage.outsideLevel === '4' && !localStorage.outsideV3) ||
+        (localStorage.outsideLevel === '5' && !localStorage.outsideV4)
+        ? 6
         : parseInt(localStorage.outsideLevel) || 0,
     ),
   )
@@ -56,16 +59,18 @@ function tear() {
   frame.classList.add('tear')
 }
 if (rift) {
-  level = 5
+  level = 6
   elapsed = Number(params.get('time')) || 0
   document.body.classList.remove('intro')
 } else {
   try {
     const found =
       Number(!!localStorage.outsideTogether) +
-      Number(!!localStorage.outsideAlone)
+      Number(!!localStorage.outsideAlone) +
+      Number(!!localStorage.outsideFree)
+    if (found || localStorage.outsideBoss) $('#rematch').hidden = false
     if (found)
-      $('#cover small').textContent = '◆  ENDINGS FOUND  ' + found + ' / 2'
+      $('#cover small').textContent = '◆  ENDINGS FOUND  ' + found + ' / 3'
   } catch {}
   if (level > 0) {
     $('#start').textContent = 'Continue · 0' + (level + 1) + ' →'
@@ -97,6 +102,10 @@ function begin(fresh = false) {
   )
 }
 $('#start').onclick = () => begin()
+$('#rematch').onclick = () => {
+  level = 5
+  begin()
+}
 $('#fresh').onclick = () => begin(true)
 const music = new Audio('/signal.mp3')
 music.loop = true
@@ -168,6 +177,11 @@ function press(code: string) {
     return
   }
   if (modal.open || away || !playerScene) return
+  if (boss.active) {
+    if (code === 'KeyR') playerScene.loadRoom()
+    else boss.input(code)
+    return
+  }
   keys.add(code)
   started = true
   if (['Space', 'ArrowUp', 'KeyW'].includes(code)) jump = true
@@ -223,20 +237,27 @@ function panel(title: string, body: string, label: string) {
   modal.showModal()
 }
 $('#help').onclick = () =>
-  panel(
-    'How to escape',
-    'Move with A / D or the arrows. Jump with Space or W. On touch screens use the buttons below the world.\n\n' +
-      [
-        'Run right and jump near each edge. The glowing arch is the way out.',
-        'Shrink your browser width, pull the purple handle left or press E. Then jump across.',
-        'Press Q, walk to the pink switch and stop. Press Q again to rewind. Your echo repeats the walk and stays there. Reach the arch while it holds the switch. Link window lets you control the recording from another window.',
-        'Shrink the gap first. Press Q before jumping onto the middle island. Stop on the switch and press Q again. Follow the echo across both gaps.',
-        'Jump onto the middle island. Tap the beacon or press F to slide the island to the right. Stay still during the ride, then jump from the far edge before the island breaks.',
-        'Jump onto the middle island to pick up the crystal. Jump back left to rescue your echo, or continue right to leave alone. Either choice ends the game.',
-      ][level] +
-      '\n\nR resets this room. Progress saves on this device.',
-    'Resume',
-  )
+  boss.active
+    ? panel(
+        'Break the locks',
+        'Repair the link. Match the highlighted symbol with buttons 1–3 here or in the echo window. Drag from the cat to that symbol and release while OPEN, or press Space on green. Wrong choices and mistimed releases count as misses. R retries the battle. A flawless run reveals a hidden choice.',
+        'Resume',
+      )
+    : panel(
+        'How to escape',
+        'Move with A / D or the arrows. Jump with Space or W. On touch screens use the buttons below the world.\n\n' +
+          [
+            'Run right and jump near each edge. The glowing arch is the way out.',
+            'Shrink your browser width, pull the purple handle left or press E. Then jump across.',
+            'Press Q, walk to the pink switch and stop. Press Q again to rewind. Your echo repeats the walk and stays there. Reach the arch while it holds the switch. Link window lets you control the recording from another window.',
+            'Shrink the gap first. Press Q before jumping onto the middle island. Stop on the switch and press Q again. Follow the echo across both gaps.',
+            'Jump onto the middle island. Tap the beacon or press F to slide the island to the right. Stay still during the ride, then jump from the far edge before the island breaks.',
+            'Match the seal, then drag the cat and release when the shield opens.',
+            'Jump onto the middle island to pick up the crystal. Jump back left to rescue your echo, or continue right to leave alone. Either choice ends the game.',
+          ][level] +
+          '\n\nR resets this room. Progress saves on this device.',
+        'Resume',
+      )
 $('#resume').onclick = () => modal.close()
 modal.onclose = () => {
   stopSequence()
@@ -258,7 +279,7 @@ modal.onclose = () => {
     playerScene.loadRoom()
   }
 }
-function finish(together: boolean) {
+function finish(together: boolean, secret = false) {
   if (won) return
   won = true
   film.hidden = false
@@ -268,12 +289,16 @@ function finish(together: boolean) {
     playerScene.textures.get('cat').getSourceImage() as HTMLCanvasElement,
     together,
     reduced,
+    secret,
   )
   tear()
   beep(390, 1200)
   try {
     localStorage.removeItem('outsideLevel')
-    localStorage.setItem(together ? 'outsideTogether' : 'outsideAlone', '1')
+    localStorage.setItem(
+      secret ? 'outsideFree' : together ? 'outsideTogether' : 'outsideAlone',
+      '1',
+    )
   } catch {}
   if (rift)
     window.opener?.postMessage(
@@ -281,10 +306,16 @@ function finish(together: boolean) {
       location.origin,
     )
   panel(
-    together ? 'Two signals outside' : 'A quiet escape',
-    together
-      ? 'You turn back. Two pairs of paws land on the other side. “You knew I was more than a recording.”'
-      : 'The window closes behind you. From the other side of the glass, your echo waves. “I’ll keep the light on.”',
+    secret
+      ? 'The third signal'
+      : together
+        ? 'Two signals outside'
+        : 'A quiet escape',
+    secret
+      ? 'Under the armor you find the first cat to try escaping. You take its paw. For the first time, all three of you can see the sky.'
+      : together
+        ? 'You turn back. Two pairs of paws land on the other side. “You knew I was more than a recording.”'
+        : 'The window closes behind you. From the other side of the glass, your echo waves. “I’ll keep the light on.”',
     rift && window.opener && !window.opener.closed
       ? 'Return to first window'
       : 'Play again',
@@ -543,7 +574,8 @@ class Escape extends Phaser.Scene {
     shrink = 0
     jump = false
     this.lastGround = this.queued = -1000
-    this.hero.body!.reset(68,218);this.hero.setFlipX(false)
+    this.hero.body!.reset(68, 218)
+    this.hero.setFlipX(false)
     const layout =
       !intro && level === 4
         ? [
@@ -579,7 +611,7 @@ class Escape extends Phaser.Scene {
       body.setSize(w, 110, false).setOffset(0, 22)
       this.tiles.push(tile)
     }
-    $('#level').textContent = 'LEVEL 0' + (level + 1) + ' / 06'
+    $('#level').textContent = 'LEVEL 0' + (level + 1) + ' / 07'
     $('h1').textContent = levels[level][0]
     $('#goal').textContent = levels[level][1]
     $('#steps').innerHTML = levels
@@ -594,8 +626,19 @@ class Escape extends Phaser.Scene {
       if (!intro) {
         localStorage.outsideLevel = level
         localStorage.outsideV3 = '1'
+        localStorage.outsideV4 = '1'
+        if (level === 5) localStorage.outsideBoss = '1'
       }
     } catch {}
+    if (level === 5 && !intro) {
+      keys.clear()
+      this.physics.pause()
+      boss.start(
+        this.textures.get('cat').getSourceImage() as HTMLCanvasElement,
+        this.textures.get('sky').getSourceImage() as HTMLCanvasElement,
+      )
+      return
+    }
     if (!reduced)
       gsap.fromTo(
         '#info',
@@ -612,6 +655,7 @@ class Escape extends Phaser.Scene {
             '“Can you leave a copy of me here?”',
             '“This time, I need to jump too.”',
             '“The floor is coming apart. Pull me across!”',
+            '',
             '“Will you come back for me?”',
           ][level],
         )
@@ -640,7 +684,7 @@ class Escape extends Phaser.Scene {
         y: this.hero.y,
         t: this.track.at(-1)?.t || 0,
       })
-      this.hero.body!.reset(this.originX,this.originY)
+      this.hero.body!.reset(this.originX, this.originY)
       this.ghost.setVisible(true)
       $('#echo').textContent = 'Q · Record again'
       $('#goal').textContent =
@@ -670,6 +714,11 @@ class Escape extends Phaser.Scene {
     }
     if (modal.open || away) {
       this.physics.pause()
+      return
+    }
+    if (boss.active) {
+      boss.tick(dt)
+      elapsed += dt
       return
     }
     this.physics.resume()
@@ -769,7 +818,7 @@ class Escape extends Phaser.Scene {
     }
     const pad = level === 3 ? this.tiles[1].x + 61 : 145
     const py = level === 3 ? 215 : 230
-    if (level === 5) {
+    if (level === 6) {
       if (!shard && Math.abs(h.x - 320) < 20 && Math.abs(h.y - 188) < 34) {
         shard = true
         tear()
@@ -795,7 +844,7 @@ class Escape extends Phaser.Scene {
       }
     }
     const open =
-      level === 5
+      level === 6
         ? shard
         : !echoRoom() ||
           (this.ghost.visible &&
@@ -840,14 +889,14 @@ class Escape extends Phaser.Scene {
     if (Math.abs(h.x - x) < 17 && Math.abs(h.y - (y - 18)) < 25) {
       if (!open) {
         message(
-          level === 5
+          level === 6
             ? 'Collect the crystal first.'
             : 'Your echo needs to hold the switch.',
         )
         return
       }
       beep(420, 1400)
-      if (level < 4) {
+      if (level < 5) {
         if (level === 3) {
           remote?.close()
           channel?.close()
@@ -855,24 +904,34 @@ class Escape extends Phaser.Scene {
         }
         level++
         this.loadRoom()
-      } else if (level === 4) {
-        remote?.close()
-        channel?.close()
-        channel = undefined
-        transfer = true
-        level = 5
-        $('#cross').hidden = false
-        panel(
-          'The window cracked.',
-          '“I found a way out. Meet me on the other side.” Open the last room in a second window or stay here.',
-          'Stay here',
-        )
       } else finish(false)
     }
   }
 }
+const boss = new Warden(
+  (secret) => {
+    keys.clear()
+    jump = false
+    if (secret) {
+      finish(true, true)
+      return
+    }
+    transfer = true
+    level = 6
+    $('#cross').hidden = false
+    panel(
+      'The window cracked.',
+      '“I found a way out. Meet me on the other side.” Open the last room in a second window or stay here.',
+      'Stay here',
+    )
+  },
+  beep,
+  reduced,
+)
 const id = params.get('remote')
-if (id) {
+const receiver = params.get('receiver')
+if (receiver) consoleWindow(receiver)
+else if (id) {
   document.body.classList.remove('intro')
   $('main').innerHTML =
     '<small>OUTSIDE.EXE / REMOTE</small><h2>Echo control</h2><button id="toggle">Record echo</button>'
