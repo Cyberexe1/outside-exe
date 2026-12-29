@@ -199,6 +199,12 @@ export class Warden {
     byId('detach').textContent = '↗ Split echo'
     this.release()
   }
+  leave() {
+    this.disconnect()
+    this.active = false
+    this.root.hidden = true
+    document.body.classList.remove('boss')
+  }
   private complete(secret: boolean) {
     this.disconnect()
     this.active = false

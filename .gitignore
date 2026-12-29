@@ -5,3 +5,6 @@ dist/
 
 sound-*/
 gametest/
+
+failed.png
+__pycache__/

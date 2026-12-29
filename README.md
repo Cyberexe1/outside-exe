@@ -1,24 +1,64 @@
 # OUTSIDE.exe
 
-[Play OUTSIDE.exe](https://outside-exe.vercel.app/) · v0.4.0
+[Play OUTSIDE.exe](https://outside-exe.vercel.app/) · Version 1.0.0
 
-A short pixel-art puzzle platformer about escaping the browser. The landscape is drawn in code. No account, downloads or external assets required to play.
+A little cat trapped inside your browser can see your cursor. Help it escape by changing the size of its world, recording an echo of its past movements and breaking the Warden's locks. Twelve chapters lead to three endings.
 
-## Play
-- Move with A/D or the arrow keys. Jump with W, Up or Space. R restarts the room. Touch controls appear on small and touch screens.
-- **First Light** — Jump near each edge and enter the turquoise portal.
-- **Narrow Escape** — Narrow your browser, drag the right handle left or press E to close the gap.
-- **Afterimage** — Press Q, walk onto the pink switch and press Q again. Your echo holds the switch while you escape. Optionally open Link window to control recording from a second window.
-- **Double Bind** — Pull the handle or press E. Record a jump onto the middle switch and rewind. Follow your echo to the portal.
-- **Fault Line** — Land on the floating island. Tap the beacon or press F to ride right, then jump off before the island crumbles.
-- **The Warden** — Repair the link, then match each symbol with 1, 2 or 3. Drag the cat to the highlighted seal and release on green, or press Space. Split echo moves the channel buttons to a second window. Close it to return the controls. A flawless fight reveals a third ending. Reload after reaching this room to unlock Boss rematch on the title screen.
-- **The Other Side** — Open the final room in a separate window or stay in the same tab. Pick up the crystal on the middle island. Return to your echo or go through the portal to discover two endings. Closing the second window early restores this room in the first one.
-- Use the speaker button to hear the original looping synth score and sound effects. Audio starts muted. Room progress is stored locally. Use ? for help.
+## Playing
 
-## Develop
-Use Node.js 22.12+ and run `npm ci`, then `npm run dev`. Run `npm run build` to type-check and bundle the game, then `npm run preview` to test the production bundle.
+Use A/D or the arrow keys to move. Press Space, W or Up to jump. Touch controls appear on phones. Audio starts muted. Use the speaker button to enable the synth score and effects.
 
-Built with Phaser Arcade Physics, TypeScript, Vite, GSAP and Web Audio. Fonts are Space Grotesk and IBM Plex Mono via Fontsource. The optional remote uses BroadcastChannel.
+| Control | Action |
+| --- | --- |
+| P | Pause or resume |
+| M | Open chapters, best times and awards |
+| R | Retry the current room |
+| ? button | Show the current puzzle's instructions |
+| E | Shrink a gap in a resize room |
+| Q | Record or rewind an echo |
+| F | Activate the beacon on the moving island |
+| X | Dash in midair when available |
+| 1, 2, 3 and Space | Arm and fire at the Warden |
 
-## Release checks
-Verify keyboard and touch play, beacon timing, all three animated endings, window shrinking, echo recording and replay. Push tested changes to main and verify the Vercel production deployment.
+Play in one tab or choose Split echo for a second control window. The last room can open in another window too. Closing it before the ending returns the room to the original tab. Both features are optional.
+
+The game saves unlocked chapters, awards, sparks, endings and best room times in this browser. New game starts at First Light and keeps your discoveries. Find all twelve sparks to unlock the aurora scarf. The Warden awards its spark upon defeat.
+
+## Chapter guide
+
+| # | Chapter | Hint |
+| --- | --- | --- |
+| 01 | First Light | Jump near each edge. |
+| 02 | Narrow Escape | Drag the right edge inward, resize your window or press E. |
+| 03 | Second Wind | Jump again near the top of each arc. |
+| 04 | Afterimage | Record yourself standing on the switch, then rewind. |
+| 05 | Backscatter | Visit the middle rune, return left, then head right. |
+| 06 | Double Bind | Shrink the gap before recording a jump onto the switch. |
+| 07 | Green Line | The small bar above each laser shows time remaining. |
+| 08 | Fault Line | Stop on the island and shift it before it crumbles. |
+| 09 | Slipstream | Trigger the dash near the peak of a jump. |
+| 10 | Last Transmission | Use two jumps to climb and time the dash with the beam. |
+| 11 | The Warden | Match the symbol and release on green. Watch the eye after a flawless fight. |
+| 12 | The Other Side | Grab the crystal. Decide who crosses the threshold. |
+
+## Development
+
+Use Node.js 22.12+ and npm. Run `npm ci` and `npm run dev`. Run `npm run build` to type-check and build the static site in dist, then `npm run preview` to serve it.
+
+The game uses Phaser Arcade Physics, TypeScript, Vite, GSAP and Web Audio. Pixel artwork is drawn in code. Space Grotesk and IBM Plex Mono are bundled through Fontsource. Original music plays from public/signal.mp3. No application server or account is required.
+
+## Campaign regression test
+
+In one terminal run `npm run dev -- --host 127.0.0.1 --port 5190`. In another, with Python 3.10+ and a virtual environment active, run the following commands.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/campaign.py
+```
+
+The test exposes scene state only to the test page, drives movement through keyboard events, and checks all three endings, chapter access and second-window controls. It uses Chromium's Canvas renderer. Set CHROMIUM to use a local Chromium executable. A failed platforming run writes failed.png for diagnosis.
+
+## Publishing
+
+Vercel builds production from main. Verify chapter progress, the boss, window recovery and mobile controls before publishing. Check the live bundle against the release build.

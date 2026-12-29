@@ -6,7 +6,19 @@ import '@fontsource/space-grotesk/latin-700.css'
 import '@fontsource/space-grotesk/latin-500.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
-import { landscape, island } from './art'
+import { world } from './worlds'
+import {
+  order,
+  numberOf,
+  read,
+  save,
+  record,
+  total,
+  unlock,
+  library,
+  endings,
+} from './progress'
+import { island } from './art'
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!
 const modal = document.querySelector('dialog')!
@@ -21,7 +33,68 @@ const levels = [
     'The Other Side',
     'Take the crystal. Return left for your echo or escape right.',
   ],
+  ['Second Wind', 'Jump again in midair to clear the long gaps.'],
+  ['Backscatter', 'Touch the blue rune, then return to the gold rune.'],
+  ['Green Line', 'Cross each beam while it is green.'],
+  ['Slipstream', 'Jump, then dash in midair with X or Dash.'],
+  [
+    'Last Transmission',
+    'Double jump across the first gap. Dash across the second.',
+  ],
 ]
+const extended: Record<number, number[][]> = {
+  7: [
+    [0, 230, 150],
+    [295, 198, 90],
+    [530, 184, 110],
+  ],
+  8: [
+    [0, 230, 180],
+    [252, 202, 118],
+    [448, 210, 192],
+  ],
+  9: [
+    [0, 230, 212],
+    [212, 230, 210],
+    [422, 230, 218],
+  ],
+  10: [
+    [0, 230, 145],
+    [305, 210, 75],
+    [540, 196, 100],
+  ],
+  11: [
+    [0, 230, 152],
+    [302, 172, 80],
+    [544, 202, 96],
+  ],
+}
+const book = $('#book') as HTMLDialogElement
+let selectedFromEnd = false
+$('#endMap').onclick = () => {
+  selectedFromEnd = true
+  modal.close()
+}
+$('#home').onclick = () => {
+  boss.leave();remote?.close();channel?.close()
+  book.close()
+  location.reload()
+}
+$('#pause').onclick = () =>
+  panel(
+    'Paused',
+    'Your run is paused. Press M after resuming to open chapters and awards.',
+    'Resume',
+  )
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' && !intro && !book.open && !away) {
+    if (modal.open) {
+      if ($('h2').textContent === 'Paused') modal.close()
+    } else $('#pause').click()
+  }
+})
+let roomTime = 0,
+  clean = true
 let level = 0,
   elapsed = 0,
   started = false,
@@ -31,7 +104,7 @@ try {
   level = Math.max(
     0,
     Math.min(
-      6,
+      11,
       (localStorage.outsideLevel === '4' && !localStorage.outsideV3) ||
         (localStorage.outsideLevel === '5' && !localStorage.outsideV4)
         ? 6
@@ -39,6 +112,7 @@ try {
     ),
   )
 } catch {}
+if (level > 0) unlock(level)
 const params = new URLSearchParams(location.search)
 const rift = params.get('rift')
 let intro = !rift,
@@ -73,7 +147,7 @@ if (rift) {
       $('#cover small').textContent = '◆  ENDINGS FOUND  ' + found + ' / 3'
   } catch {}
   if (level > 0) {
-    $('#start').textContent = 'Continue · 0' + (level + 1) + ' →'
+    $('#start').textContent = 'Continue · ' + numberOf(level) + ' →'
     $('#fresh').hidden = false
     $('#line').textContent = 'You came back. I kept the window open.'
   }
@@ -107,6 +181,30 @@ $('#rematch').onclick = () => {
   begin()
 }
 $('#fresh').onclick = () => begin(true)
+$('#chapters').onclick = () => {
+  if (away || rift) return
+  keys.clear()
+  jump = false
+  library(levels, (i) => {
+    remote?.close()
+    channel?.close()
+    channel = undefined
+    boss.leave()
+    level = i
+    elapsed = 0
+    started = false
+    falls = 0
+    if (intro) begin()
+    else playerScene.loadRoom()
+  })
+}
+$('#closeBook').onclick = () => book.close()
+if (rift) $('#chapters').hidden = true
+$('#dash').onclick = () => press('KeyX')
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !book.open && !modal.open && !rift && !away)
+    $('#chapters').click()
+})
 const music = new Audio('/signal.mp3')
 music.loop = true
 music.preload = 'none'
@@ -172,6 +270,7 @@ $('#frame').addEventListener('pointermove', (e) => {
 })
 $('#frame').onpointerleave = () => (watch = false)
 function press(code: string) {
+  if (book.open) return
   if (intro) {
     if (code === 'Enter' || code === 'Space') begin()
     return
@@ -185,6 +284,7 @@ function press(code: string) {
   keys.add(code)
   started = true
   if (['Space', 'ArrowUp', 'KeyW'].includes(code)) jump = true
+  if (code === 'KeyX') playerScene.dash()
   if (code === 'KeyF' && level === 4) playerScene.shiftBridge()
   if (code === 'KeyR') playerScene.loadRoom()
   if (code === 'KeyQ' && echoRoom()) playerScene.record()
@@ -194,6 +294,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLButtonElement && e.code === 'Enter') return
   if (
     !modal.open &&
+    !book.open &&
     ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(e.code)
   )
     e.preventDefault()
@@ -254,6 +355,11 @@ $('#help').onclick = () =>
             'Jump onto the middle island. Tap the beacon or press F to slide the island to the right. Stay still during the ride, then jump from the far edge before the island breaks.',
             'Match the seal, then drag the cat and release when the shield opens.',
             'Jump onto the middle island to pick up the crystal. Jump back left to rescue your echo, or continue right to leave alone. Either choice ends the game.',
+            'Jump near the edge and jump again at the peak. Each landing restores your second jump.',
+            'Land on the blue rune on the middle island. Jump back to the gold rune on the left, then cross all the way to the exit.',
+            'Wait in front of each laser. When the bright column disappears, cross the green light before it turns red again.',
+            'While jumping right, press X near the top of each arc to dash forward. On touch screens tap Dash.',
+            'Use both jumps to reach the high ledge. Wait for the barrier to open, then jump and dash through it.',
           ][level] +
           '\n\nR resets this room. Progress saves on this device.',
         'Resume',
@@ -261,7 +367,9 @@ $('#help').onclick = () =>
 $('#resume').onclick = () => modal.close()
 modal.onclose = () => {
   stopSequence()
+  document.body.classList.remove('ending')
   film.hidden = true
+  $('#endMap').hidden = true
   if (transfer) {
     transfer = false
     $('#cross').hidden = true
@@ -277,11 +385,20 @@ modal.onclose = () => {
     started = false
     falls = 0
     playerScene.loadRoom()
+    if (selectedFromEnd) {
+      selectedFromEnd = false
+      $('#chapters').click()
+    }
   }
 }
 function finish(together: boolean, secret = false) {
   if (won) return
   won = true
+  $('#endMap').hidden = !!rift
+  if (level === 6 && !rift && !secret && playerScene.hero.visible)
+    record(6, roomTime)
+  if (rift) record(6, roomTime)
+  document.body.classList.add('ending')
   film.hidden = false
   stopSequence = sequence(
     film,
@@ -320,6 +437,8 @@ function finish(together: boolean, secret = false) {
       ? 'Return to first window'
       : 'Play again',
   )
+  $('#details').textContent +=
+    '\n\n✦ ' + total() + ' / 12 sparks   ·   ' + endings() + ' / 3 endings'
 }
 function returnHere() {
   if (!away) return
@@ -396,7 +515,8 @@ $('#link').onclick = () => {
   channel?.close()
   channel = new BroadcastChannel(id)
   channel.onmessage = (e) => {
-    if (e.data === 'toggle' && echoRoom() && !modal.open) press('KeyQ')
+    if (e.data === 'toggle' && echoRoom() && !modal.open && !book.open)
+      press('KeyQ')
     channel?.postMessage($('#echo').textContent)
   }
 }
@@ -424,9 +544,9 @@ class Escape extends Phaser.Scene {
   create() {
     playerScene = this
     const bg = this.textures.createCanvas('sky', 640, 320)!
-    landscape(bg.context)
+    world(bg.context, 0)
     bg.refresh()
-    this.add.image(0, 0, 'sky').setOrigin(0)
+    this.back = this.add.image(0, 0, 'sky').setOrigin(0)
     const avatar = this.textures.createCanvas('cat', 20, 24)!
     const ctx = avatar.context
     const block = (
@@ -453,6 +573,42 @@ class Escape extends Phaser.Scene {
     block(12, 21, 4, 3)
     block(3, 16, 14, 2, '#ff557f')
     avatar.refresh()
+    for (const pose of [
+      'step1',
+      'step2',
+      'up',
+      'down',
+      'blink',
+      'happy',
+      'scared',
+    ]) {
+      const frame = this.textures.createCanvas(pose, 20, 24)!,
+        p = frame.context
+      p.drawImage(avatar.canvas, 0, 0)
+      if (['step1', 'step2', 'up', 'down'].includes(pose)) {
+        p.clearRect(0, 21, 20, 3)
+        p.fillStyle = '#fff9ff'
+        const stretch = pose === 'up' ? 3 : pose === 'down' ? 0 : 2
+        p.fillRect(4 - stretch, pose === 'step1' ? 19 : 21, 5, 3)
+        p.fillRect(11 + stretch, pose === 'step2' ? 19 : 21, 5, 3)
+      }
+      if (['blink', 'happy', 'scared'].includes(pose)) {
+        p.fillStyle = '#201431'
+        p.fillRect(5, 8, 13, 7)
+        p.fillStyle = '#88ffff'
+        for (const ex of [8, 15]) {
+          if (pose === 'scared') p.fillRect(ex - 1, 9, 3, 5)
+          else {
+            p.fillRect(ex - 1, 11, 3, 1)
+            if (pose === 'happy') {
+              p.fillRect(ex - 2, 12, 1, 1)
+              p.fillRect(ex + 2, 12, 1, 1)
+            }
+          }
+        }
+      }
+      frame.refresh()
+    }
     this.platforms = this.physics.add.staticGroup()
     this.star = this.add.graphics()
     this.fx = this.add.graphics().setDepth(3)
@@ -468,6 +624,145 @@ class Escape extends Phaser.Scene {
     if (intro) {
       this.fx.fillStyle(0x91ffeb, 0.15).fillEllipse(557, 165, 55, 72)
       this.fx.lineStyle(3, 0x91ffeb).strokeEllipse(557, 165, 32, 50)
+    }
+  }
+  collected = false
+  sparkCount = 0
+  back!: Phaser.GameObjects.Image
+  air = false
+  canDash = false
+  dashTime = 0
+  rune = 0
+  lastLeap = 0
+  dash() {
+    if (
+      ![10, 11].includes(level) ||
+      !this.canDash ||
+      this.hero.body!.blocked.down
+    )
+      return
+    this.canDash = false
+    this.dashTime = 185
+    beep(1000, 220)
+  }
+  extra(g: Phaser.GameObjects.Graphics, t: number) {
+    const h = this.hero
+    if (level === 8) {
+      for (const [x, y, k] of [
+        [310, 202, 0],
+        [97, 230, 1],
+      ]) {
+        const col = this.rune > k ? 0x97ffd1 : k ? 0xffcc61 : 0x61dfff
+        g.fillStyle(col, 0.22)
+          .fillEllipse(x, y - 7, 44, 20)
+          .fillStyle(col)
+          .fillRect(x - 16, y - 4, 32, 4)
+        if (this.rune === k) {
+          g.lineStyle(2, col).strokeTriangle(
+            x - 6,
+            y - 45,
+            x + 6,
+            y - 45,
+            x,
+            y - 38,
+          )
+          if (Math.abs(h.x - x) < 20 && Math.abs(h.y - y + 12) < 4) {
+            this.rune++
+            beep(450, 790)
+            $('#goal').textContent =
+              this.rune === 1
+                ? '← Go back and light the gold rune.'
+                : 'Both runes are lit. Reach the portal →'
+          }
+        }
+      }
+    }
+    if (level === 9 || level === 11) {
+      const beams = level === 9 ? [182, 320, 466] : [465]
+      beams.forEach((x, i) => {
+        const period = level === 9 ? 3000 : 3900
+        const phase = (roomTime + period - i * 840) % period
+        const limit = period * 0.48,
+          hot = phase < limit,
+          col = hot ? 0xff406c : 0x6affd6
+        const end = level === 9 ? 230 : 244
+        g.fillStyle(0x170f2d)
+          .fillRect(x - 14, 94, 28, 14)
+          .fillStyle(col)
+          .fillRect(x - 9, 104, 18, 4)
+        g.fillStyle(col, 0.18).fillRect(x - 9, 109, 18, end - 109)
+        g.fillStyle(col).fillRect(x - 13, end - 3, 26, 4)
+        g.fillStyle(col).fillRect(
+          x - 15,
+          88,
+          30 *
+            (hot ? 1 - phase / limit : 1 - (phase - limit) / (period - limit)),
+          2,
+        )
+        if (hot) {
+          g.fillStyle(col)
+            .fillRect(x - 2, 108, 5, end - 108)
+            .fillStyle(0xffffff)
+            .fillRect(x, 108, 1, end - 108)
+          if (Math.abs(h.x - x) < 10 && h.y > 96 && h.y < end + 8) {
+            clean = false
+            falls++
+            this.dashTime = 0
+            h.body!.reset(68, 218)
+            beep(310, 70)
+            message('Wait for green. The small bar shows time left.')
+          }
+        }
+      })
+    }
+    if (this.dashTime > 0) {
+      for (let j = 0; j < 6; j++)
+        g.fillStyle(0x8effff, 0.7 - j * 0.1).fillRect(
+          h.x - (h.flipX ? -1 : 1) * (14 + j * 6),
+          h.y - 8 + j * 3,
+          14,
+          2,
+        )
+    }
+    const spark = [
+      [319, 141],
+      [0, 0],
+      [202, 163],
+      [0, 0],
+      [290, 143],
+      [0, 0],
+      [430, 145],
+      [352, 137],
+      [308, 140],
+      [386, 168],
+      [340, 156],
+      [330, 113],
+    ][level]
+    if (this.collected) return
+    const x = narrow()
+      ? this.tiles[1].x + 62
+      : level === 4
+        ? this.tiles[1].x + 45
+        : spark[0]
+    const y =
+      (narrow() ? 156 : spark[1]) + (reduced ? 0 : 3 * Math.sin(t * 0.004))
+    g.fillStyle(0x24172d, 0.74)
+      .fillCircle(x, y, 9)
+      .fillStyle(0xffca42, 0.17)
+      .fillCircle(x, y, 13)
+      .fillStyle(0xffdb63)
+    for (let i = -7; i <= 7; i++) {
+      let w = Math.round(6 / (Math.abs(i) + 1))
+      g.fillRect(x - w, y + i, 2 * w + 1, 1)
+    }
+    g.fillStyle(0xffffff).fillRect(x - 1, y - 2, 3, 5)
+    if (Math.hypot(h.x - x, h.y - y) < 20) {
+      this.collected = true
+      save('Spark' + level)
+      beep(780, 1490)
+      message(total()===12?'✦ Light keeper · Aurora scarf unlocked':'✦ Spark found   ' + total() + ' / 12')
+      this.sparkCount = total()
+      $('#sparks').textContent = '✦ ' + this.sparkCount + '/12'
     }
   }
   bridgeTime = -1
@@ -555,6 +850,32 @@ class Escape extends Phaser.Scene {
     }
   }
   loadRoom() {
+    this.collected = !!read('Spark' + level)
+    roomTime = 0
+    clean = true
+    this.rune = 0
+    this.dashTime = 0
+    this.air = false
+    this.canDash = false
+    this.hero.setTexture('cat')
+    this.star.clear()
+    this.fx.clear()
+    const theme = intro ? 0 : level,
+      keySky = theme ? 'world' + theme : 'sky'
+    if (!this.textures.exists(keySky)) {
+      const bg = this.textures.createCanvas(keySky, 640, 320)!
+      world(bg.context, theme)
+      bg.refresh()
+    }
+    this.back.setTexture(keySky)
+    this.cameras.main.setZoom(1)
+    if (!reduced && !intro && level !== 5) {
+      this.cameras.main.setZoom(1.055)
+      this.cameras.main.zoomTo(1, 520, 'Sine.easeOut', true)
+    }
+    $('#dash').hidden = intro || ![10, 11].includes(level)
+    this.sparkCount = total()
+    $('#sparks').textContent = '✦ ' + this.sparkCount + '/12'
     this.bridgeTime = -1
     this.moving = this.broken = false
     beacon.hidden = intro || level !== 4
@@ -577,23 +898,25 @@ class Escape extends Phaser.Scene {
     this.hero.body!.reset(68, 218)
     this.hero.setFlipX(false)
     const layout =
-      !intro && level === 4
-        ? [
-            [0, 230, 185],
-            [252, 208, 92],
-            [510, 190, 130],
-          ]
-        : !intro && narrow()
+      !intro && extended[level]
+        ? extended[level]
+        : !intro && level === 4
           ? [
-              [0, 230, 164],
-              [356, 215, 122],
-              [495, 198, 265],
-            ]
-          : [
               [0, 230, 185],
-              [265, 208, 111],
-              [458, 190, 182],
+              [252, 208, 92],
+              [510, 190, 130],
             ]
+          : !intro && narrow()
+            ? [
+                [0, 230, 164],
+                [356, 215, 122],
+                [495, 198, 265],
+              ]
+            : [
+                [0, 230, 185],
+                [265, 208, 111],
+                [458, 190, 182],
+              ]
     for (const [x, y, w] of layout) {
       let key = 'island' + w
       if (!this.textures.exists(key)) {
@@ -609,13 +932,23 @@ class Escape extends Phaser.Scene {
       tile.setOrigin(0).refreshBody()
       const body = tile.body as Phaser.Physics.Arcade.StaticBody
       body.setSize(w, 110, false).setOffset(0, 22)
+      if (theme)
+        tile.setTint(
+          [
+            0xffffff, 0xb5deff, 0x80ffcf, 0xffb2df, 0xff9971, 0xff88ba,
+            0xffebad, 0xacbfff, 0xffdf8a, 0x79ffe9, 0xe4abff, 0xfa7c9c,
+          ][theme],
+        )
       this.tiles.push(tile)
     }
-    $('#level').textContent = 'LEVEL 0' + (level + 1) + ' / 07'
+    $('#level').textContent = 'LEVEL ' + numberOf(level) + ' / 12'
     $('h1').textContent = levels[level][0]
     $('#goal').textContent = levels[level][1]
-    $('#steps').innerHTML = levels
-      .map((_, i) => '<i class="' + (i <= level ? 'on' : '') + '"></i>')
+    $('#steps').innerHTML = order
+      .map(
+        (_, i) =>
+          '<i class="' + (i <= order.indexOf(level) ? 'on' : '') + '"></i>',
+      )
       .join('')
     grip.hidden = !narrow()
     grip.style.right = '0'
@@ -624,6 +957,7 @@ class Escape extends Phaser.Scene {
     message('')
     try {
       if (!intro) {
+        unlock(level)
         localStorage.outsideLevel = level
         localStorage.outsideV3 = '1'
         localStorage.outsideV4 = '1'
@@ -635,7 +969,7 @@ class Escape extends Phaser.Scene {
       this.physics.pause()
       boss.start(
         this.textures.get('cat').getSourceImage() as HTMLCanvasElement,
-        this.textures.get('sky').getSourceImage() as HTMLCanvasElement,
+        this.textures.get(keySky).getSourceImage() as HTMLCanvasElement,
       )
       return
     }
@@ -657,6 +991,11 @@ class Escape extends Phaser.Scene {
             '“The floor is coming apart. Pull me across!”',
             '',
             '“Will you come back for me?”',
+            '“Try another jump. Up here, gravity forgets.”',
+            '“The door remembers the order of our steps.”',
+            '“Those lights are watching us.”',
+            '“I can slip between the pixels now.”',
+            '“That eye in the sky knows my name.”',
           ][level],
         )
     }
@@ -695,7 +1034,12 @@ class Escape extends Phaser.Scene {
     beep(670, 220)
   }
   update(t: number, dt: number) {
+    if (book.open) {
+      this.physics.pause()
+      return
+    }
     if (intro) {
+      this.hero.setTexture(t % 3300 < 140 ? 'blink' : 'cat')
       if (watch) this.hero.setFlipX(cursorX < this.hero.x)
       this.physics.pause()
       if (!reduced) {
@@ -716,6 +1060,7 @@ class Escape extends Phaser.Scene {
       this.physics.pause()
       return
     }
+    roomTime += dt
     if (boss.active) {
       boss.tick(dt)
       elapsed += dt
@@ -760,10 +1105,35 @@ class Escape extends Phaser.Scene {
     const d =
       Number(keys.has('ArrowRight') || keys.has('KeyD')) -
       Number(keys.has('ArrowLeft') || keys.has('KeyA'))
-    h.setVelocityX(d * 156)
+    this.dashTime = Math.max(0, this.dashTime - dt)
+    h.setVelocityX(this.dashTime > 0 ? (h.flipX ? -600 : 600) : d * 156)
     if (d) h.setFlipX(d < 0)
     else if (watch && Math.abs(cursorX - h.x) > 5) h.setFlipX(cursorX < h.x)
-    if (h.body!.blocked.down) this.lastGround = t
+    if (h.body!.blocked.down && h.body!.velocity.y >= 0) {
+      this.lastGround = t
+      this.air = true
+      this.canDash = true
+    }
+    if (!reduced) {
+      const close = watch && Math.hypot(h.x - cursorX, h.y - cursorY) < 34
+      h.setTexture(
+        h.y > 268
+          ? 'scared'
+          : !h.body!.blocked.down
+            ? h.body!.velocity.y < 0
+              ? 'up'
+              : 'down'
+            : d
+              ? Math.floor(t / 106) % 2
+                ? 'step1'
+                : 'step2'
+              : close
+                ? 'happy'
+                : t % 3500 < 145
+                  ? 'blink'
+                  : 'cat',
+      )
+    }
     if (jump) {
       this.queued = t
       jump = false
@@ -772,9 +1142,23 @@ class Escape extends Phaser.Scene {
       h.setVelocityY(-305)
       this.queued = this.lastGround = -1000
       beep(290, 830)
+      this.lastLeap = t
+    } else if (
+      t - this.queued < 140 &&
+      [7, 11].includes(level) &&
+      this.air &&
+      t - this.lastLeap > 140 &&
+      h.y < 254
+    ) {
+      this.air = false
+      this.queued = -1000
+      h.setVelocityY(-294)
+      beep(490, 1140)
     }
     h.x = Phaser.Math.Clamp(h.x, 10, 630)
     if (h.y > 340) {
+      clean = false
+      this.dashTime = 0
       if (this.recording || level === 4) this.loadRoom()
       h.body!.reset(shard ? 320 : 68, shard ? 196 : 218)
       beep(240, 60)
@@ -807,6 +1191,7 @@ class Escape extends Phaser.Scene {
         .fillStyle(0xffd892, 0.55 + 0.4 * Math.sin(i + t * 0.004))
         .fillRect(x, y, i % 5 ? 1 : 2, 2)
     }
+    this.extra(g, t)
     if (level === 4) this.bridge(dt, g)
     if (watch && Math.hypot(h.x - cursorX, h.y - cursorY) < 34) {
       const y = h.y - 25 + (reduced ? 0 : Math.sin(t * 0.005) * 2)
@@ -844,18 +1229,20 @@ class Escape extends Phaser.Scene {
       }
     }
     const open =
-      level === 6
-        ? shard
-        : !echoRoom() ||
-          (this.ghost.visible &&
-            Math.abs(this.ghost.x - pad) < 19 &&
-            Math.abs(this.ghost.y - (py - 12)) < 4)
+      level === 8
+        ? this.rune === 2
+        : level === 6
+          ? shard
+          : !echoRoom() ||
+            (this.ghost.visible &&
+              Math.abs(this.ghost.x - pad) < 19 &&
+              Math.abs(this.ghost.y - (py - 12)) < 4)
     if (echoRoom()) {
       g.fillStyle(open ? 0x98ffeb : 0xff65ab).fillRect(pad - 19, py - 4, 38, 5)
       if (this.recording)
         g.fillStyle(0xff659e).fillRect(0, 318, (640 * this.clock) / 8000, 2)
     }
-    const x = this.tiles[2].x + 99,
+    const x = this.tiles[2].x + Math.min(99, this.tiles[2].width - 42),
       y = this.tiles[2].y + 22
     const color = open ? 0x75fff2 : 0xff518e
     if (open && !this.ready && level === 2) beep(400, 1040)
@@ -878,9 +1265,14 @@ class Escape extends Phaser.Scene {
         2,
       )
     g.fillStyle(color).fillRect(x - 22, y - 2, 44, 3)
+    const totalCached = this.sparkCount
     const sign = h.flipX ? 1 : -1
     for (let i = 0; i < 14; i++)
-      g.fillStyle(0xff527c).fillRect(
+      g.fillStyle(
+        totalCached === 12
+          ? [0x70ffde, 0x93caff, 0xf69cff][Math.floor((i + t * 0.01) % 3)]
+          : 0xff527c,
+      ).fillRect(
         h.x + sign * (6 + i),
         h.y + 4 + Math.sin(i * 0.4 + t * 0.01) * 2,
         2,
@@ -889,20 +1281,24 @@ class Escape extends Phaser.Scene {
     if (Math.abs(h.x - x) < 17 && Math.abs(h.y - (y - 18)) < 25) {
       if (!open) {
         message(
-          level === 6
-            ? 'Collect the crystal first.'
-            : 'Your echo needs to hold the switch.',
+          level === 8
+            ? 'Activate the two runes in sequence.'
+            : level === 6
+              ? 'Collect the crystal first.'
+              : 'Your echo needs to hold the switch.',
         )
         return
       }
       beep(420, 1400)
-      if (level < 5) {
+      if (level !== 6) {
+        record(level, roomTime)
+        if (level === 9 && clean) save('Clean')
         if (level === 3) {
           remote?.close()
           channel?.close()
           channel = undefined
         }
-        level++
+        level = order[order.indexOf(level) + 1]
         this.loadRoom()
       } else finish(false)
     }
@@ -912,10 +1308,13 @@ const boss = new Warden(
   (secret) => {
     keys.clear()
     jump = false
+    record(5, roomTime)
+    save('Spark5')
     if (secret) {
       finish(true, true)
       return
     }
+    unlock(6)
     transfer = true
     level = 6
     $('#cross').hidden = false

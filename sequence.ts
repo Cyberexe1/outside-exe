@@ -12,10 +12,29 @@ export function sequence(
   const start = performance.now()
   let id = 0
   function draw(now: number) {
-    const t = reduced ? 1 : Math.min(1, (now - start) / 3600)
+    const t = reduced ? 1 : Math.min(1, (now - start) / 4900)
     const ease = (x: number) =>
       0.5 - 0.5 * Math.cos(Math.max(0, Math.min(1, x)) * Math.PI)
-    c.drawImage(sky, 80, 38, 480, 212, 0, 0, 320, 140)
+    // Pull away from the collapsing gate into a wider view of the valley.
+    const reveal = ease(t * 1.25)
+    const width = 360 + 240 * reveal
+    c.drawImage(
+      sky,
+      320 - width / 2,
+      81 - 62 * reveal,
+      width,
+      width * 0.4375,
+      0,
+      0,
+      320,
+      140,
+    )
+    c.fillStyle = 'rgba(30,4,68,' + (1 - reveal) * 0.7 + ')'
+    c.fillRect(0, 0, 320, 140)
+    for (let n = 0; n < 64; n++) {
+      c.fillStyle = n % 3 ? '#fff9bb' : '#aaffee'
+      c.fillRect((n * 73 + t * 28) % 320, 112 - ((n * 31 + t * 61) % 109), 1, 1)
+    }
     c.fillStyle = '#211035'
     c.fillRect(0, 115, 320, 25)
     c.fillStyle = '#f497fa'
@@ -54,10 +73,49 @@ export function sequence(
       c.beginPath()
       c.ellipse(146, 84, 18 * gate, 31, 0, 0, Math.PI * 2)
       c.stroke()
+      for (let n = 0; n < 26; n++) {
+        const a = n * 0.242 + t * 3
+        c.fillStyle = n % 2 ? '#79ffef' : '#fff6cb'
+        c.fillRect(146 + Math.cos(a) * 22 * gate, 84 + Math.sin(a) * 36, 2, 2)
+      }
     }
     if (!together) {
       c.fillStyle = 'rgba(16,5,36,' + 0.54 * (1 - gate) + ')'
       c.fillRect(0, 0, 146, 140)
+    }
+    if (t > 0.61) {
+      const force = ease((t - 0.61) * 3)
+      c.globalAlpha = 1 - force
+      for (let i = 0; i < 44; i++) {
+        const a = i * 2.4,
+          r = force * (43 + i * 2)
+        c.fillStyle = i % 2 ? '#a2fff7' : '#ffe7b9'
+        c.fillRect(
+          146 + Math.cos(a) * r,
+          84 + Math.sin(a) * r + 25 * force * force,
+          2 + (i % 3),
+          2,
+        )
+      }
+      c.globalAlpha = 1
+    }
+    if (t > 0.76) {
+      c.globalAlpha = ease((t - 0.76) * 5)
+      c.fillStyle = '#180e35cc'
+      c.fillRect(0, 0, 320, 21)
+      c.fillStyle = '#edebff'
+      c.textAlign = 'center'
+      c.font = 'bold 10px monospace'
+      c.fillText(
+        secret
+          ? '03  /  ALL SIGNALS FREE'
+          : together
+            ? '02  /  HOME TOGETHER'
+            : '01  /  ONE LIGHT REMAINS',
+        160,
+        14,
+      )
+      c.globalAlpha = 1
     }
     if (t < 1) id = requestAnimationFrame(draw)
   }
