@@ -1,6 +1,6 @@
 # OUTSIDE.exe
 
-[Play OUTSIDE.exe](https://outside-exe.vercel.app/) · v0.2.0
+[Play OUTSIDE.exe](https://outside-exe.vercel.app/) · v0.3.0
 
 A short pixel-art puzzle platformer about escaping the browser. The landscape is drawn in code. No account, downloads or external assets required to play.
 
@@ -10,8 +10,9 @@ A short pixel-art puzzle platformer about escaping the browser. The landscape is
 - **Narrow Escape** — Narrow your browser, drag the right handle left or press E to close the gap.
 - **Afterimage** — Press Q, walk onto the pink switch and press Q again. Your echo holds the switch while you escape. Optionally open Link window to control recording from a second window.
 - **Double Bind** — Pull the handle or press E. Record a jump onto the middle switch and rewind. Follow your echo to the portal.
+- **Fault Line** — Land on the floating island. Tap the beacon or press F to ride right, then jump off before the island crumbles.
 - **The Other Side** — Open the final room in a separate window or stay in the same tab. Pick up the crystal on the middle island. Return to your echo or go through the portal to discover two endings. Closing the second window early restores this room in the first one.
-- Sound starts muted. Room progress is stored locally. Use ? for help.
+- Use the speaker button to hear the original looping synth score and sound effects. Audio starts muted. Room progress is stored locally. Use ? for help.
 
 ## Develop
 Use Node.js 22.12+ and run `npm ci`, then `npm run dev`. Run `npm run build` to type-check and bundle the game, then `npm run preview` to test the production bundle.
@@ -19,4 +20,4 @@ Use Node.js 22.12+ and run `npm ci`, then `npm run dev`. Run `npm run build` to 
 Built with Phaser Arcade Physics, TypeScript, Vite, GSAP and Web Audio. Fonts are Space Grotesk and IBM Plex Mono via Fontsource. The optional remote uses BroadcastChannel.
 
 ## Release checks
-Verify keyboard and touch play, window shrinking, echo recording and replay. Push tested changes to main and verify the Vercel production deployment.
+Verify keyboard and touch play, beacon timing, both animated endings, window shrinking, echo recording and replay. Push tested changes to main and verify the Vercel production deployment.

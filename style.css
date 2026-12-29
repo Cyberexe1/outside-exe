@@ -320,10 +320,10 @@ dialog button {
 #frame[data-room='3'] canvas {
   filter: contrast(1.16);
 }
-#frame[data-room='4'] canvas {
+#frame[data-room='5'] canvas {
   filter: hue-rotate(80deg);
 }
-#frame[data-room='4'] #info {
+#frame[data-room='5'] #info {
   background: #10092878;
   padding: 0.6cqw 1cqw;
   border-radius: 7px;
@@ -414,5 +414,28 @@ dialog button {
   }
   #actions button {
     font-size: 12px;
+  }
+}
+#beacon {
+  position: absolute;
+  right: 4%;
+  top: 8%;
+  border-color: #ffbd7d;
+  background: #291637;
+  color: #ffd69b;
+  box-shadow: 0 0 22px #ffad6a55;
+  font-size: clamp(12px, 1.55cqw, 19px);
+}
+#frame[data-room='4'] canvas {
+  filter: hue-rotate(315deg) contrast(1.1);
+}
+#film {
+  border-radius: 10px;
+  margin: 16px 0;
+}
+@media (max-width: 600px) {
+  #beacon {
+    top: 30%;
+    padding: 6px;
   }
 }

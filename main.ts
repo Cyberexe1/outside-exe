@@ -1,3 +1,4 @@
+import { sequence } from './sequence'
 import Phaser from 'phaser'
 import { gsap } from 'gsap'
 import '@fontsource/space-grotesk/latin-700.css'
@@ -13,6 +14,7 @@ const levels = [
   ['Narrow Escape', 'Pull the right edge left to bring the island closer.'],
   ['Afterimage', 'Record yourself standing on the pink switch.'],
   ['Double Bind', 'Shrink the gap. Record an echo on the middle switch.'],
+  ['Fault Line', 'Land on the island, then tap the beacon or press F.'],
   [
     'The Other Side',
     'Take the crystal. Return left for your echo or escape right.',
@@ -24,7 +26,15 @@ let level = 0,
   won = false,
   muted = true
 try {
-  level = Math.max(0, Math.min(4, parseInt(localStorage.outsideLevel) || 0))
+  level = Math.max(
+    0,
+    Math.min(
+      5,
+      localStorage.outsideLevel === '4' && !localStorage.outsideV3
+        ? 5
+        : parseInt(localStorage.outsideLevel) || 0,
+    ),
+  )
 } catch {}
 const params = new URLSearchParams(location.search)
 const rift = params.get('rift')
@@ -46,7 +56,7 @@ function tear() {
   frame.classList.add('tear')
 }
 if (rift) {
-  level = 4
+  level = 5
   elapsed = Number(params.get('time')) || 0
   document.body.classList.remove('intro')
 } else {
@@ -88,6 +98,17 @@ function begin(fresh = false) {
 }
 $('#start').onclick = () => begin()
 $('#fresh').onclick = () => begin(true)
+const music = new Audio('/signal.mp3')
+music.loop = true
+music.preload = 'none'
+music.volume = 0.38
+function syncMusic() {
+  if (muted || document.hidden || away) music.pause()
+  else music.play().catch(() => message('Tap sound again to enable music.'))
+}
+document.addEventListener('visibilitychange', syncMusic)
+let stopSequence = () => {}
+const film = $('#film') as HTMLCanvasElement
 let audio: AudioContext | undefined
 function beep(freq: number, end: number) {
   if (muted || !audio) return
@@ -113,6 +134,8 @@ $('#sound').onclick = () => {
   audio ??= new AudioContext()
   audio.resume()
   muted = !muted
+  syncMusic()
+  $('#sound').setAttribute('aria-pressed', String(!muted))
   soundIcon()
   beep(330, 650)
 }
@@ -127,6 +150,18 @@ let jump = false,
   shrink = 0,
   baseline = innerWidth
 let playerScene: Escape
+const beacon = $('#beacon')
+beacon.onclick = () => press('KeyF')
+let cursorX = 0,
+  cursorY = 0,
+  watch = false
+$('#frame').addEventListener('pointermove', (e) => {
+  const b = $('#frame').getBoundingClientRect()
+  cursorX = ((e.clientX - b.left) * 640) / b.width
+  cursorY = ((e.clientY - b.top) * 320) / b.height
+  watch = true
+})
+$('#frame').onpointerleave = () => (watch = false)
 function press(code: string) {
   if (intro) {
     if (code === 'Enter' || code === 'Space') begin()
@@ -136,6 +171,7 @@ function press(code: string) {
   keys.add(code)
   started = true
   if (['Space', 'ArrowUp', 'KeyW'].includes(code)) jump = true
+  if (code === 'KeyF' && level === 4) playerScene.shiftBridge()
   if (code === 'KeyR') playerScene.loadRoom()
   if (code === 'KeyQ' && echoRoom()) playerScene.record()
   if (code === 'KeyE' && narrow()) shrink = 1
@@ -195,6 +231,7 @@ $('#help').onclick = () =>
         'Shrink your browser width, pull the purple handle left or press E. Then jump across.',
         'Press Q, walk to the pink switch and stop. Press Q again to rewind. Your echo repeats the walk and stays there. Reach the arch while it holds the switch. Link window lets you control the recording from another window.',
         'Shrink the gap first. Press Q before jumping onto the middle island. Stop on the switch and press Q again. Follow the echo across both gaps.',
+        'Jump onto the middle island. Tap the beacon or press F to slide the island to the right. Stay still during the ride, then jump from the far edge before the island breaks.',
         'Jump onto the middle island to pick up the crystal. Jump back left to rescue your echo, or continue right to leave alone. Either choice ends the game.',
       ][level] +
       '\n\nR resets this room. Progress saves on this device.',
@@ -202,6 +239,8 @@ $('#help').onclick = () =>
   )
 $('#resume').onclick = () => modal.close()
 modal.onclose = () => {
+  stopSequence()
+  film.hidden = true
   if (transfer) {
     transfer = false
     $('#cross').hidden = true
@@ -222,6 +261,14 @@ modal.onclose = () => {
 function finish(together: boolean) {
   if (won) return
   won = true
+  film.hidden = false
+  stopSequence = sequence(
+    film,
+    playerScene.textures.get('sky').getSourceImage() as HTMLCanvasElement,
+    playerScene.textures.get('cat').getSourceImage() as HTMLCanvasElement,
+    together,
+    reduced,
+  )
   tear()
   beep(390, 1200)
   try {
@@ -246,6 +293,7 @@ function finish(together: boolean) {
 function returnHere() {
   if (!away) return
   away = false
+  syncMusic()
   child?.close()
   child = null
   playerScene.loadRoom()
@@ -261,6 +309,7 @@ $('#cross').onclick = () => {
   if (child) {
     clearTimeout(timer)
     away = true
+    syncMusic()
     playerScene.hero.setVisible(false)
     playerScene.fx.clear()
     $('#goal').textContent =
@@ -289,6 +338,7 @@ window.addEventListener('message', (e) => {
     return
   if (e.data.kind === 'finish') {
     away = false
+    syncMusic()
     elapsed = e.data.elapsed
     $('#msg').textContent = ''
     $('#help').hidden = false
@@ -389,7 +439,95 @@ class Escape extends Phaser.Scene {
       this.fx.lineStyle(3, 0x91ffeb).strokeEllipse(557, 165, 32, 50)
     }
   }
+  bridgeTime = -1
+  moving = false
+  broken = false
+  shiftBridge() {
+    if (this.bridgeTime < 0 || this.broken) {
+      message('Stand on the middle island first.')
+      return
+    }
+    this.moving = true
+    beep(330, 740)
+  }
+  bridge(dt: number, g: Phaser.GameObjects.Graphics) {
+    const tile = this.tiles[1],
+      h = this.hero
+    const aboard =
+      h.body!.blocked.down &&
+      Math.abs(h.y - 196) < 3 &&
+      h.x > tile.x - 8 &&
+      h.x < tile.x + tile.width + 8
+    if (aboard && this.bridgeTime < 0) {
+      this.bridgeTime = 0
+      beacon.textContent = '◆  F · Shift →'
+      $('#goal').textContent = 'Activate the beacon before the island breaks!'
+    }
+    if (this.bridgeTime < 0) return
+    this.bridgeTime += dt
+    const life = 1 - this.bridgeTime / 3600
+    if (life <= 0) {
+      if (!this.broken) {
+        this.broken = true
+        tile.disableBody(true, true)
+        beacon.hidden = true
+        beep(166, 45)
+        tear()
+        $('#goal').textContent = 'The bridge is gone. Reach the portal.'
+      }
+      const age = (this.bridgeTime - 3600) / 1000
+      if (age < 1)
+        for (let i = 0; i < 30; i++) {
+          g.fillStyle(i % 3 ? 0x603774 : 0xff8db7, 1 - age).fillRect(
+            tile.x + (i % 10) * 9 + Math.sin(i) * age * 44,
+            208 + Math.floor(i / 10) * 9 + 270 * age * age - age * (i % 6) * 13,
+            8,
+            8,
+          )
+        }
+      return
+    }
+    if (this.moving && tile.x < 344) {
+      const dx = Math.min(344 - tile.x, dt * 0.19)
+      tile.x += dx
+      const body = tile.body as Phaser.Physics.Arcade.StaticBody
+      body.setOffset(0, 0)
+      tile.refreshBody()
+      body.setSize(tile.width, 110, false).setOffset(0, 22)
+      if (aboard) h.x += dx
+      if (tile.x >= 344) {
+        beacon.hidden = true
+        $('#goal').textContent = 'Jump from the right edge. Hurry!'
+      }
+    }
+    g.fillStyle(0x180c2a).fillRect(tile.x, 218, 92, 5)
+    g.fillStyle(life < 0.4 ? 0xff5566 : 0xffd28d).fillRect(
+      tile.x,
+      218,
+      92 * life,
+      5,
+    )
+    for (let i = 0; i < Math.floor((1 - life) * 11); i++) {
+      const x = tile.x + 4 + i * 8
+      g.lineStyle(1, 0xff9271)
+        .beginPath()
+        .moveTo(x, 208)
+        .lineTo(x + 4, 214)
+        .lineTo(x, 218)
+        .strokePath()
+      g.fillStyle(0xffab85).fillRect(
+        x,
+        227 + ((this.bridgeTime * 0.05 + i * 37) % 60),
+        3,
+        4,
+      )
+    }
+  }
   loadRoom() {
+    this.bridgeTime = -1
+    this.moving = this.broken = false
+    beacon.hidden = intro || level !== 4
+    beacon.textContent = '◆  Beacon · F'
     shard = false
     this.hero.setVisible(true)
     $('#info').hidden = false
@@ -405,19 +543,25 @@ class Escape extends Phaser.Scene {
     shrink = 0
     jump = false
     this.lastGround = this.queued = -1000
-    this.hero.setPosition(68, 218).setVelocity(0).setFlipX(false)
+    this.hero.body!.reset(68,218);this.hero.setFlipX(false)
     const layout =
-      !intro && narrow()
+      !intro && level === 4
         ? [
-            [0, 230, 164],
-            [356, 215, 122],
-            [495, 198, 265],
-          ]
-        : [
             [0, 230, 185],
-            [265, 208, 111],
-            [458, 190, 182],
+            [252, 208, 92],
+            [510, 190, 130],
           ]
+        : !intro && narrow()
+          ? [
+              [0, 230, 164],
+              [356, 215, 122],
+              [495, 198, 265],
+            ]
+          : [
+              [0, 230, 185],
+              [265, 208, 111],
+              [458, 190, 182],
+            ]
     for (const [x, y, w] of layout) {
       let key = 'island' + w
       if (!this.textures.exists(key)) {
@@ -435,7 +579,7 @@ class Escape extends Phaser.Scene {
       body.setSize(w, 110, false).setOffset(0, 22)
       this.tiles.push(tile)
     }
-    $('#level').textContent = 'LEVEL 0' + (level + 1) + ' / 05'
+    $('#level').textContent = 'LEVEL 0' + (level + 1) + ' / 06'
     $('h1').textContent = levels[level][0]
     $('#goal').textContent = levels[level][1]
     $('#steps').innerHTML = levels
@@ -447,7 +591,10 @@ class Escape extends Phaser.Scene {
     $('#echo').textContent = 'Q · Record echo'
     message('')
     try {
-      if (!intro) localStorage.outsideLevel = level
+      if (!intro) {
+        localStorage.outsideLevel = level
+        localStorage.outsideV3 = '1'
+      }
     } catch {}
     if (!reduced)
       gsap.fromTo(
@@ -464,6 +611,7 @@ class Escape extends Phaser.Scene {
             '“The walls move when you touch them.”',
             '“Can you leave a copy of me here?”',
             '“This time, I need to jump too.”',
+            '“The floor is coming apart. Pull me across!”',
             '“Will you come back for me?”',
           ][level],
         )
@@ -492,7 +640,7 @@ class Escape extends Phaser.Scene {
         y: this.hero.y,
         t: this.track.at(-1)?.t || 0,
       })
-      this.hero.setVelocity(0).setPosition(this.originX, this.originY)
+      this.hero.body!.reset(this.originX,this.originY)
       this.ghost.setVisible(true)
       $('#echo').textContent = 'Q · Record again'
       $('#goal').textContent =
@@ -504,6 +652,7 @@ class Escape extends Phaser.Scene {
   }
   update(t: number, dt: number) {
     if (intro) {
+      if (watch) this.hero.setFlipX(cursorX < this.hero.x)
       this.physics.pause()
       if (!reduced) {
         const sparks = this.star.clear()
@@ -564,6 +713,7 @@ class Escape extends Phaser.Scene {
       Number(keys.has('ArrowLeft') || keys.has('KeyA'))
     h.setVelocityX(d * 156)
     if (d) h.setFlipX(d < 0)
+    else if (watch && Math.abs(cursorX - h.x) > 5) h.setFlipX(cursorX < h.x)
     if (h.body!.blocked.down) this.lastGround = t
     if (jump) {
       this.queued = t
@@ -576,8 +726,8 @@ class Escape extends Phaser.Scene {
     }
     h.x = Phaser.Math.Clamp(h.x, 10, 630)
     if (h.y > 340) {
-      if (this.recording) this.loadRoom()
-      h.setPosition(shard ? 320 : 68, shard ? 196 : 218).setVelocity(0)
+      if (this.recording || level === 4) this.loadRoom()
+      h.body!.reset(shard ? 320 : 68, shard ? 196 : 218)
       beep(240, 60)
       falls++
       message(
@@ -608,9 +758,18 @@ class Escape extends Phaser.Scene {
         .fillStyle(0xffd892, 0.55 + 0.4 * Math.sin(i + t * 0.004))
         .fillRect(x, y, i % 5 ? 1 : 2, 2)
     }
+    if (level === 4) this.bridge(dt, g)
+    if (watch && Math.hypot(h.x - cursorX, h.y - cursorY) < 34) {
+      const y = h.y - 25 + (reduced ? 0 : Math.sin(t * 0.005) * 2)
+      g.fillStyle(0xff669c)
+        .fillRect(h.x - 4, y, 3, 3)
+        .fillRect(h.x + 1, y, 3, 3)
+        .fillRect(h.x - 3, y + 2, 6, 2)
+        .fillRect(h.x - 1, y + 4, 2, 2)
+    }
     const pad = level === 3 ? this.tiles[1].x + 61 : 145
     const py = level === 3 ? 215 : 230
-    if (level === 4) {
+    if (level === 5) {
       if (!shard && Math.abs(h.x - 320) < 20 && Math.abs(h.y - 188) < 34) {
         shard = true
         tear()
@@ -636,7 +795,7 @@ class Escape extends Phaser.Scene {
       }
     }
     const open =
-      level === 4
+      level === 5
         ? shard
         : !echoRoom() ||
           (this.ghost.visible &&
@@ -681,22 +840,27 @@ class Escape extends Phaser.Scene {
     if (Math.abs(h.x - x) < 17 && Math.abs(h.y - (y - 18)) < 25) {
       if (!open) {
         message(
-          level === 4
+          level === 5
             ? 'Collect the crystal first.'
             : 'Your echo needs to hold the switch.',
         )
         return
       }
       beep(420, 1400)
-      if (level < 3) {
+      if (level < 4) {
+        if (level === 3) {
+          remote?.close()
+          channel?.close()
+          channel = undefined
+        }
         level++
         this.loadRoom()
-      } else if (level === 3) {
+      } else if (level === 4) {
         remote?.close()
         channel?.close()
         channel = undefined
         transfer = true
-        level = 4
+        level = 5
         $('#cross').hidden = false
         panel(
           'The window cracked.',
