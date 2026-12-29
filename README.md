@@ -1,5 +1,7 @@
 # OUTSIDE.exe
 
+[Play OUTSIDE.exe](https://outside-exe.vercel.app/) · v0.2.0
+
 A short pixel-art puzzle platformer about escaping the browser. The landscape is drawn in code. No account, downloads or external assets required to play.
 
 ## Play
@@ -7,6 +9,8 @@ A short pixel-art puzzle platformer about escaping the browser. The landscape is
 - **First Light** — Jump near each edge and enter the turquoise portal.
 - **Narrow Escape** — Narrow your browser, drag the right handle left or press E to close the gap.
 - **Afterimage** — Press Q, walk onto the pink switch and press Q again. Your echo holds the switch while you escape. Optionally open Link window to control recording from a second window.
+- **Double Bind** — Pull the handle or press E. Record a jump onto the middle switch and rewind. Follow your echo to the portal.
+- **The Other Side** — Open the final room in a separate window or stay in the same tab. Pick up the crystal on the middle island. Return to your echo or go through the portal to discover two endings. Closing the second window early restores this room in the first one.
 - Sound starts muted. Room progress is stored locally. Use ? for help.
 
 ## Develop

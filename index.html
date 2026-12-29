@@ -1,16 +1,86 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTSIDE.exe — Escape the window</title><meta name="theme-color" content="#0c0b14"><link rel="icon" href="data:,"></head>
-<body><main>
-<header><b><svg viewBox="0 0 32 32"><path d="M2 10 16 2 30 10 16 18Z M2 16 16 24 30 16 M2 22 16 30 30 22" stroke="currentColor" stroke-width="3" fill="none"/></svg>OUTSIDE<span>.exe</span></b>
-<nav><button id="sound" title="Toggle sound" aria-label="Toggle sound"></button><button id="reset" title="Restart level (R)" aria-label="Restart level"><svg viewBox="0 0 24 24"><path d="M3 4v6h6 M3 10a9 9 0 1 1 1 7"/></svg></button><button id="help" aria-label="How to play" title="How to play">?</button></nav></header>
-<section id="frame">
-<div id="game"></div>
-<div id="info"><small id="level"></small><h1></h1><p id="goal"></p></div>
-<button id="grip" aria-label="Drag left to shrink the gap">‹ Ⅱ</button>
-<div id="msg" role="status"></div>
-</section>
-<div id="status"><div id="steps"></div><div id="keys"><kbd>←</kbd> <kbd>→</kbd> Move <kbd>Space</kbd> Jump <kbd>R</kbd> Restart</div><time>00:00</time></div>
-<div id="touch"><button data-k="ArrowLeft">←</button><button data-k="ArrowRight">→</button><button data-k="Space">↑ Jump</button></div>
-<div id="actions"><button id="echo">Q · Record echo</button><button id="link">↗ Link window</button></div>
-<dialog><small>OUTSIDE.EXE</small><h2></h2><p id="details"></p><button id="resume">Continue</button></dialog>
-</main><script type="module" src="/main.ts"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OUTSIDE.exe — Escape the window</title>
+    <meta name="theme-color" content="#0c0b14" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="intro">
+    <main>
+      <header>
+        <b
+          ><svg viewBox="0 0 32 32">
+            <path
+              d="M2 10 16 2 30 10 16 18Z M2 16 16 24 30 16 M2 22 16 30 30 22"
+              stroke="currentColor"
+              stroke-width="3"
+              fill="none"
+            /></svg
+          >OUTSIDE<span>.exe</span></b
+        >
+        <nav>
+          <button
+            id="sound"
+            title="Toggle sound"
+            aria-label="Toggle sound"
+          ></button
+          ><button
+            id="reset"
+            title="Restart level (R)"
+            aria-label="Restart level"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 4v6h6 M3 10a9 9 0 1 1 1 7" />
+            </svg></button
+          ><button id="help" aria-label="How to play" title="How to play">
+            ?
+          </button>
+        </nav>
+      </header>
+      <section id="frame">
+        <div id="game"></div>
+        <div id="cover">
+          <small>◆ &nbsp; A SIGNAL FROM INSIDE</small>
+          <div id="title">OUTSIDE<span>.exe</span></div>
+          <p id="line">I can see your cursor. Can you see me?</p>
+          <button id="start">Start game →</button>
+          <button id="fresh" hidden>New game</button>
+        </div>
+        <div id="info">
+          <small id="level"></small>
+          <h1></h1>
+          <p id="goal"></p>
+        </div>
+        <button id="grip" aria-label="Drag left to shrink the gap">‹ Ⅱ</button>
+        <div id="msg" role="status"></div>
+      </section>
+      <div id="status">
+        <div id="steps"></div>
+        <div id="keys">
+          <kbd>←</kbd> <kbd>→</kbd> Move <kbd>Space</kbd> Jump
+          <kbd>R</kbd> Restart
+        </div>
+        <time>00:00</time>
+      </div>
+      <div id="touch">
+        <button data-k="ArrowLeft">←</button
+        ><button data-k="ArrowRight">→</button
+        ><button data-k="Space">↑ Jump</button>
+      </div>
+      <div id="actions">
+        <button id="echo">Q · Record echo</button
+        ><button id="link">↗ Link window</button>
+      </div>
+      <dialog>
+        <small>OUTSIDE.EXE</small>
+        <h2></h2>
+        <p id="details"></p>
+        <button id="cross" hidden>Open next window ↗</button>
+        <button id="resume">Continue</button>
+      </dialog>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
